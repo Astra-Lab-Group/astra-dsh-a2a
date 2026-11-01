@@ -6,6 +6,17 @@ SemVer.
 
 ## [Unreleased]
 
+### Fixed
+
+- A restart during a running turn no longer reports the task as `COMPLETED`:
+  plugin teardown cancels live agents, and the settle path used to record the
+  empty reply as success. Teardown now leaves in-flight records untouched, so
+  boot reconciliation settles them as `FAILED` with an explicit reason.
+- A turn that ends with no assistant output settles as `FAILED` instead of
+  `COMPLETED`.
+- On boot, legacy records that claim completion without a reply or artifact are
+  repaired to `FAILED` and notified.
+
 ### Changed
 
 - `turnTimeoutMs` is now a **blocking wait budget** (`blockTimeoutMs`), not a

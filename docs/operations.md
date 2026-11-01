@@ -45,6 +45,15 @@ curl -s -X POST $BASE/a2a/rpc -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":2,"method":"GetTask","params":{"id":"<taskId>"}}' | jq '.result.status'
 ```
 
+### Interrupt check (restart while a turn runs)
+
+1. Send a task that genuinely blocks (a long shell command), `returnImmediately`.
+2. Restart the profile mid-turn.
+3. `GetTask` must answer `TASK_STATE_FAILED` with
+   `server restarted while this task was in flight`, and the blocking process
+   must be gone. A `COMPLETED` with no artifact is the signature of the old bug:
+   teardown cancelling the agent and settling the empty reply as success.
+
 ### Detach-on-budget check
 
 1. Set `blockTimeoutMs: 1` in the profile config and restart.

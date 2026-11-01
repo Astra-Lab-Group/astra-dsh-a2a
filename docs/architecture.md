@@ -56,6 +56,14 @@ SUBMITTED ─▶ WORKING ─┬─▶ COMPLETED
 * Cancellation is external and explicit: `CancelTask`, or the caller
   disconnecting (request abort). Both settle the task as `TASK_STATE_CANCELED`,
   never `FAILED` — a cancelled turn may have produced partial work.
+* **A shutdown is an interruption, not a result.** Plugin teardown cancels live
+  agents, which makes `whenIdle()` resolve; settling there would record an empty
+  reply as `COMPLETED`. Teardown therefore leaves records untouched, and boot
+  reconciliation settles them as `FAILED` with the restart reason.
+* **A turn with no assistant text did not succeed.** Empty output settles as
+  `FAILED` (`turn ended without assistant output`) rather than `COMPLETED`.
+  Boot also repairs legacy records that claimed completion with neither reply
+  nor artifact.
 * The **server is the authority** on task state, so records live on disk
   (`statePath`). `GetTask` answers after a restart instead of returning 404.
 * On boot, any task left in `SUBMITTED`/`WORKING` is settled as
