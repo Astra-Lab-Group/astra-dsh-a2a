@@ -132,6 +132,8 @@ export class InboundExecutor {
   /** Per-context AgentHandle.dispose (owner teardown; cancel alone won't release). */
   private readonly disposers = new Map<string, () => Promise<void>>();
   private readonly tails = new Map<string, Promise<void>>();
+  /** True while the plugin is shutting down: in-flight work is not "finished". */
+  private halting = false;
   private readonly tasks = new Map<string, TaskRecord>();
   private readonly contextTasks = new Map<string, string[]>(); // contextId → taskIds (ordered)
   private taskSeq = 0;
@@ -157,21 +159,29 @@ export class InboundExecutor {
     for (const rec of stored) {
       const state = rec.state as TaskState;
       const inFlight = !TERMINAL_STATES.includes(state);
+      // Repair records written by older builds: a COMPLETED task with no reply
+      // and no artifact was an interrupted turn that got settled by the
+      // shutdown path. The stored state is a lie; correct it on boot.
+      const emptyCompletion = state === TASK_STATES.completed && (rec.replyText ?? '').trim().length === 0;
+      const suspect = inFlight || emptyCompletion;
+      const reason = inFlight
+        ? 'server restarted while this task was in flight'
+        : 'recorded as completed without any assistant output (interrupted turn)';
       const record: TaskRecord = {
         taskId: rec.taskId,
         contextId: rec.contextId,
-        state: inFlight ? TASK_STATES.failed : state,
+        state: suspect ? TASK_STATES.failed : state,
         replyText: rec.replyText ?? '',
-        ...(inFlight ? { error: 'server restarted while this task was in flight' } : (rec.error ? { error: rec.error } : {})),
+        ...(suspect ? { error: reason } : (rec.error ? { error: rec.error } : {})),
         startedAt: rec.startedAt,
-        settledAt: inFlight ? settled : rec.settledAt,
+        settledAt: suspect ? settled : rec.settledAt,
         ...(rec.pushUrl ? { pushUrl: rec.pushUrl } : {}),
       };
       this.tasks.set(record.taskId, record);
       const list = this.contextTasks.get(record.contextId) ?? [];
       list.push(record.taskId);
       this.contextTasks.set(record.contextId, list);
-      if (inFlight) {
+      if (suspect) {
         recovered++;
         void this.notifyTerminal(record);
       }
@@ -414,10 +424,19 @@ export class InboundExecutor {
         // A CancelTask settles the record before the turn unwinds; never
         // overwrite a terminal state that another path already decided.
         if (!TERMINAL_STATES.includes(record.state)) {
-          record.replyText = reply;
-          // A turn stopped by the caller is cancelled, not failed: it may have
-          // produced partial work, and calling that a failure misleads retries.
-          record.state = flags.aborted ? TASK_STATES.canceled : TASK_STATES.completed;
+          if (flags.aborted) {
+            // Stopped by the caller: partial work may exist, and calling that a
+            // failure misleads retries.
+            record.state = TASK_STATES.canceled;
+          } else if (reply.trim().length === 0) {
+            // A turn that ends with no assistant text did not succeed; recording
+            // it as COMPLETED hides an interrupted or empty run.
+            record.error = 'turn ended without assistant output';
+            record.state = TASK_STATES.failed;
+          } else {
+            record.replyText = reply;
+            record.state = TASK_STATES.completed;
+          }
         }
       } catch (err) {
         if (!TERMINAL_STATES.includes(record.state)) {
@@ -425,9 +444,11 @@ export class InboundExecutor {
           record.state = flags.aborted ? TASK_STATES.canceled : TASK_STATES.failed;
         }
       } finally {
-        record.settledAt = Date.now();
-        this.persist();
-        void this.notifyTerminal(record);
+        if (!this.halting) {
+          record.settledAt = Date.now();
+          this.persist();
+          void this.notifyTerminal(record);
+        }
       }
     }).catch(() => { /* record already set */ });
     this.tails.set(contextId, turn.then(() => undefined, () => undefined));
@@ -482,6 +503,11 @@ export class InboundExecutor {
 
   /** Dispose all live handles (plugin teardown). */
   async disposeAll(): Promise<void> {
+    // From here on every still-running turn is an INTERRUPTION, not a result:
+    // cancelling makes whenIdle() resolve, and settling then would record an
+    // empty reply as COMPLETED. Leave those records WORKING so boot
+    // reconciliation settles them as FAILED with an explicit reason.
+    this.halting = true;
     for (const agent of this.handles.values()) {
       try { agent.cancel('a2a-dispose'); } catch { /* noop */ }
     }
