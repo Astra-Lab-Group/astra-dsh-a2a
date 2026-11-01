@@ -45,6 +45,16 @@ curl -s -X POST $BASE/a2a/rpc -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":2,"method":"GetTask","params":{"id":"<taskId>"}}' | jq '.result.status'
 ```
 
+### Detach-on-budget check
+
+1. Set `blockTimeoutMs: 1` in the profile config and restart.
+2. Send a normal `SendMessage` (blocking). The response must be a task in
+   `TASK_STATE_WORKING` with `metadata.detached = true` — not `FAILED`.
+3. Poll `GetTask` for that id: when the turn finishes it must flip to
+   `TASK_STATE_COMPLETED` (or `FAILED` for a real model error), and a registered
+   webhook must receive that terminal state.
+4. Remove the override and restart.
+
 ### Restart-recovery check
 
 1. Append a record with `state: "TASK_STATE_WORKING"` (and optionally

@@ -69,6 +69,9 @@ export interface ExecutorOptions {
   defaultModel?: AgentDefaultModelLike;
   title?: SessionTitleLike;
   /** Max ms to await a turn before returning TASK_STATE_WORKING (defensive). */
+  /** Wait budget for blocking calls; elapsed budget detaches, never aborts. */
+  blockTimeoutMs?: number;
+  /** Deprecated alias of blockTimeoutMs. */
   turnTimeoutMs?: number;
 }
 
@@ -325,10 +328,26 @@ export class InboundExecutor {
     }
   }
 
-  /** Run one A2A turn: append user message, await idle, read assistant text. */
-  private async runTurn(contextId: string, prompt: string, signal?: AbortSignal): Promise<string> {
+  /**
+   * Run one A2A turn: append user message, await idle, read assistant text.
+   *
+   * There is deliberately NO timeout here. A turn is a unit of work, not a
+   * request: cutting it off because a caller stopped waiting leaves the task
+   * record lying about reality. The blocking wait budget lives in `execute`;
+   * cancellation comes only from an explicit CancelTask or a client disconnect,
+   * and both are recorded as CANCELED rather than FAILED.
+   */
+  private async runTurn(
+    contextId: string,
+    prompt: string,
+    signal: AbortSignal | undefined,
+    flags: { aborted: boolean },
+  ): Promise<string> {
     const { agent, opened } = await this.agentFor(contextId);
-    const onAbort = (): void => { try { agent.cancel('a2a-canceled'); } catch { /* already done */ } };
+    const onAbort = (): void => {
+      flags.aborted = true;
+      try { agent.cancel('a2a-canceled'); } catch { /* already done */ }
+    };
     if (signal?.aborted) onAbort();
     else signal?.addEventListener('abort', onAbort, { once: true });
 
@@ -344,9 +363,11 @@ export class InboundExecutor {
       try { this.opts.title?.rename(agent.session, `A2A: ${summarize(prompt)}`); } catch { /* cosmetic */ }
     }
 
-    const timeout = this.opts.turnTimeoutMs ?? 120_000;
-    await withTimeout(agent.whenIdle(), timeout);
-    signal?.removeEventListener('abort', onAbort);
+    try {
+      await agent.whenIdle();
+    } finally {
+      signal?.removeEventListener('abort', onAbort);
+    }
     return lastAssistantText(agent);
   }
 
@@ -386,14 +407,23 @@ export class InboundExecutor {
 
     // Serialize turns per context so concurrent tasks never interleave.
     const prior = this.tails.get(contextId) ?? Promise.resolve();
+    const flags = { aborted: false };
     const turn = prior.then(async () => {
       try {
-        const reply = await this.runTurn(contextId, prompt, signal);
-        record.replyText = reply;
-        record.state = TASK_STATES.completed;
+        const reply = await this.runTurn(contextId, prompt, signal, flags);
+        // A CancelTask settles the record before the turn unwinds; never
+        // overwrite a terminal state that another path already decided.
+        if (!TERMINAL_STATES.includes(record.state)) {
+          record.replyText = reply;
+          // A turn stopped by the caller is cancelled, not failed: it may have
+          // produced partial work, and calling that a failure misleads retries.
+          record.state = flags.aborted ? TASK_STATES.canceled : TASK_STATES.completed;
+        }
       } catch (err) {
-        record.error = (err as Error).message;
-        record.state = TASK_STATES.failed;
+        if (!TERMINAL_STATES.includes(record.state)) {
+          record.error = (err as Error).message;
+          record.state = flags.aborted ? TASK_STATES.canceled : TASK_STATES.failed;
+        }
       } finally {
         record.settledAt = Date.now();
         this.persist();
@@ -403,10 +433,29 @@ export class InboundExecutor {
     this.tails.set(contextId, turn.then(() => undefined, () => undefined));
 
     // Blocking semantics: wait for completion unless returnImmediately.
+    // `turnTimeoutMs` is a WAIT BUDGET, not a death sentence: when it elapses
+    // the caller gets the task back in WORKING state with `metadata.detached`,
+    // the turn keeps running, and its eventual settle updates the record and
+    // fires the webhook. Callers either poll GetTask or wait for the push.
     const blocking = configuration?.returnImmediately !== true;
-    if (blocking) await turn;
+    let detached = false;
+    if (blocking) {
+      const budget = configuration?.blockingTimeoutMs
+        ?? this.opts.blockTimeoutMs
+        ?? this.opts.turnTimeoutMs
+        ?? 120_000;
+      const outcome = await settleWithin(turn, budget);
+      if (outcome === 'timeout') {
+        detached = true;
+        this.persist();
+        console.error(
+          '[a2a-next] wait budget %dms elapsed for task=%s (context=%s); turn continues, terminal state will follow',
+          budget, taskId, contextId,
+        );
+      }
+    }
 
-    return { task: this.toTask(record, configuration?.historyLength) };
+    return { task: this.toTask(record, configuration?.historyLength, detached) };
   }
 
   getTask(taskId: string, historyLength?: number): Task | undefined {
@@ -442,7 +491,7 @@ export class InboundExecutor {
     await Promise.allSettled([...this.tails.values()]);
   }
 
-  private toTask(rec: TaskRecord, historyLength?: number): Task {
+  private toTask(rec: TaskRecord, historyLength?: number, detached = false): Task {
     const statusMessage: Message | undefined = rec.error
       ? { messageId: rec.taskId, role: MessageRole.agent, parts: [{ text: rec.error }] }
       : undefined;
@@ -460,6 +509,9 @@ export class InboundExecutor {
       status,
       ...(artifacts ? { artifacts } : {}),
       ...(historyLength ? { history: this.historyFor(rec.contextId, historyLength) } : {}),
+      ...(detached
+        ? { metadata: { detached: true, note: 'turn still running; poll GetTask or wait for the push notification' } }
+        : {}),
     };
   }
 
@@ -481,9 +533,16 @@ export class InboundExecutor {
 }
 
 /** Reject after `ms`; leave the underlying turn running (task stays WORKING). */
-function withTimeout(p: Promise<void>, ms: number): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error(`a2a turn exceeded ${ms}ms`)), ms);
-    p.then(() => { clearTimeout(t); resolve(); }, (e) => { clearTimeout(t); reject(e); });
+/**
+ * Wait at most `ms` for a promise, without touching it. Used for the caller's
+ * blocking budget: elapsing means "stop waiting", never "abort the work".
+ */
+function settleWithin(p: Promise<unknown>, ms: number): Promise<'settled' | 'timeout'> {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve('timeout'), ms);
+    p.then(
+      () => { clearTimeout(t); resolve('settled'); },
+      () => { clearTimeout(t); resolve('settled'); },
+    );
   });
 }

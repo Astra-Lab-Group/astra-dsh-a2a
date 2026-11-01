@@ -75,7 +75,7 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
     throw new ConfigError((err as Error).message);
   }
   if (!config.enabled) { log('info', '[a2a-next] disabled'); return; }
-  log('info', `[a2a-next] config loaded: agentPreset=${config.agentPreset ?? '(default)'} turnTimeoutMs=${config.turnTimeoutMs} inboundCwd=${config.inboundCwd ?? '(default)'}`);
+  log('info', `[a2a-next] config loaded: agentPreset=${config.agentPreset ?? '(default)'} blockTimeoutMs=${config.blockTimeoutMs ?? config.turnTimeoutMs} inboundCwd=${config.inboundCwd ?? '(default)'}`);
 
   const start = async (c: PluginCtx): Promise<void> => {
     const fetchSvc = (key: string): unknown => {
@@ -139,7 +139,9 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
           ...(title ? { title } : {}),
           ...(workspace ? { workspace } : {}),
           store,
-          turnTimeoutMs: config.turnTimeoutMs,
+          ...((config.blockTimeoutMs ?? config.turnTimeoutMs) !== undefined
+            ? { blockTimeoutMs: config.blockTimeoutMs ?? config.turnTimeoutMs }
+            : {}),
         })
       : undefined;
 

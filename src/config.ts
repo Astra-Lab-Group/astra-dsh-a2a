@@ -31,7 +31,13 @@ export interface A2AConfig {
   agentPreset?: string;
   /** Inbound session cwd (absolute); default: profile dir + /a2a-sessions. */
   readonly inboundCwd?: string;
-  /** Per-turn timeout ms (default 120000). */
+  /**
+   * Blocking wait budget in ms (default 120000). When it elapses the caller
+   * receives the task in WORKING state and the turn keeps running — this is a
+   * wait budget, not a turn limit.
+   */
+  readonly blockTimeoutMs?: number;
+  /** Deprecated alias of `blockTimeoutMs`. */
   readonly turnTimeoutMs?: number;
   /** Task registry file (default: profile dir + /a2a-tasks.json). */
   readonly statePath?: string;

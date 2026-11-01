@@ -42,7 +42,7 @@ one row. Registration is owned by the profile patch; the bundle patch ships
 | `agentVersion` | `0.1.0` | Card version |
 | `agentPreset` | harness default | Preset mounted for inbound sessions |
 | `inboundCwd` | `<profile dir>/a2a-sessions` | cwd (and workspace path) for inbound sessions |
-| `turnTimeoutMs` | `120000` | Per-turn idle wait; raise for ACP-spawning presets |
+| `blockTimeoutMs` | `120000` | Blocking wait budget. Elapsing detaches the caller (task stays `WORKING`); it never aborts the turn. `turnTimeoutMs` is a deprecated alias. |
 | `statePath` | `<profile dir>/a2a-tasks.json` | Durable task registry file |
 | `mapSkills` | `true` | Register one tool per peer skill |
 | `peers` | `[]` | Outbound peers: `{name, url, bearerToken?}` |
