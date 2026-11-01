@@ -48,6 +48,14 @@ SUBMITTED ─▶ WORKING ─┬─▶ COMPLETED
                       └─▶ CANCELED
 ```
 
+* **A turn has no deadline.** `blockTimeoutMs` (formerly `turnTimeoutMs`) bounds
+  only how long a blocking caller waits: when it elapses the caller receives the
+  task in `TASK_STATE_WORKING` with `metadata.detached = true`, the turn keeps
+  running, and its eventual settle updates the record and fires the webhook.
+  Truncating the work instead would make the record lie.
+* Cancellation is external and explicit: `CancelTask`, or the caller
+  disconnecting (request abort). Both settle the task as `TASK_STATE_CANCELED`,
+  never `FAILED` — a cancelled turn may have produced partial work.
 * The **server is the authority** on task state, so records live on disk
   (`statePath`). `GetTask` answers after a restart instead of returning 404.
 * On boot, any task left in `SUBMITTED`/`WORKING` is settled as

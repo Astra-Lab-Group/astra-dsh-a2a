@@ -6,6 +6,15 @@ SemVer.
 
 ## [Unreleased]
 
+### Changed
+
+- `turnTimeoutMs` is now a **blocking wait budget** (`blockTimeoutMs`), not a
+  turn deadline. When it elapses the caller gets the task back in
+  `TASK_STATE_WORKING` with `metadata.detached`, the turn keeps running, and its
+  terminal state is recorded and pushed when it arrives.
+- A turn stopped by `CancelTask` or by the caller disconnecting settles as
+  `TASK_STATE_CANCELED` instead of `COMPLETED`/`FAILED`.
+
 ## [0.1.0]
 
 ### Added
