@@ -1,0 +1,4 @@
+# Registration is owned by the profile patch (single instance).
+# Shipping an insert here as well produced two `a2a-next` rows and the empty
+# instance won — every configured value was silently ignored.
+[]

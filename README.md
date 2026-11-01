@@ -1,0 +1,76 @@
+# dsh-a2a-next
+
+Bidirectional [A2A v1.0](https://a2a-protocol.org/) capability for
+[DeepSeek Harness](https://github.com/deepseek-ai/dsh) agents — a spec-clean
+server that lets other agents call this one, an outbound bridge that lets it
+call them, and a WebUI settings panel. Written from the specification rather
+than forked from an existing plugin.
+
+## What it does
+
+| Capability | Detail |
+|:--|:--|
+| Inbound A2A server | `SendMessage`, `SendStreamingMessage` (SSE), `GetTask`, `ListTasks`, `CancelTask`, `GetExtendedAgentCard`; AgentCard at `/.well-known/agent-card.json` |
+| Outbound bridge | One tool per remote peer skill (`a2a_call`-style), peer discovery via AgentCard |
+| Durable tasks | Task records survive a restart; in-flight tasks are reconciled to `FAILED` with an explicit reason instead of vanishing |
+| Push notifications | Caller-registered webhook (`pushNotificationConfig`) receives every terminal transition, including restart reconciliation |
+| Session mapping | One A2A `contextId` ⇔ one harness session (`a2a-<contextId>`), grouped under an `A2A Sessions` workspace |
+| WebUI panel | Settings page listing peers and inbound status |
+
+## Requirements
+
+- DeepSeek Harness `0.2.x`
+- Node.js 20+ (uses global `fetch`, `AbortSignal.timeout`)
+- pnpm for development
+
+## Install
+
+```bash
+# host half (server + outbound tools)
+dsh plugin --profile <profile> add /path/to/dsh-a2a-next
+
+# the profile patch owns registration (the bundle patch ships empty `[]`)
+# add `- id: a2a-next` with your config, then restart the profile
+dsh --profile <profile> --dump-config | grep -A3 'id: a2a-next'
+```
+
+Full configuration reference: [`docs/configuration.md`](docs/configuration.md).
+Deployment and troubleshooting: [`docs/operations.md`](docs/operations.md).
+
+## Minimal configuration
+
+```yaml
+- id: a2a-next
+  name: dsh-a2a-next
+  inject:
+    - webServer
+    - agents
+    - agentDefaultModel
+    - agentPresets
+    - workspaceRegistry      # optional: groups A2A sessions into a workspace
+  config:
+    enabled: true
+    advertiseUrl: http://orch.example.internal:9901
+    agentPreset: default
+```
+
+## Development
+
+```bash
+pnpm install
+pnpm build          # tsc → lib/
+pnpm typecheck
+```
+
+The **client half** (WebUI panel) is bundled by the harness's own client
+bundler, which requires the source to live inside a dsh checkout:
+
+```bash
+DSH_SRC=/path/to/dsh ./scripts/build-client.sh
+```
+
+See [`docs/architecture.md`](docs/architecture.md) for the module map.
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).
