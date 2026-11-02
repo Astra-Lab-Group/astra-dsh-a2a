@@ -28,6 +28,7 @@ import { buildAgentCard } from './card.js';
 import { validateConfig, type A2AConfig, ConfigError } from './config.js';
 import { registerPeerTools, type RegisteredTool, type ToolsLike } from './tools.js';
 import { attachStatusRoute, type A2AStatus, type PeerStatus } from './panel.js';
+import { resolveInboundPolicy } from './inbound-auth.js';
 import { DEFAULT_ENDPOINT_PATH, type AgentSkillDef } from './protocol.js';
 
 export const name = 'a2a-next';
@@ -145,7 +146,14 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
         })
       : undefined;
 
-    const server = executor ? new A2AServer({ card, endpointPath, executor, enabled: true }) : undefined;
+    const inbound = resolveInboundPolicy(config);
+    if (inbound.mode === 'off') {
+      log('warn', '[a2a-next] inboundAuth=off — the conversation surface accepts every caller; set inboundAuth=key (and inboundApiKeyEnv) once callers send the bearer');
+    } else {
+      log('info', `[a2a-next] inbound auth: mode=${inbound.mode}, keys=${inbound.keys.length}`);
+    }
+
+    const server = executor ? new A2AServer({ card, endpointPath, executor, enabled: true, inbound }) : undefined;
     const disposers: Array<() => void> = [];
     if (server) disposers.push(server.attach(webServer));
 
@@ -184,7 +192,7 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
         peers: peerStatus,
       };
     };
-    disposers.push(attachStatusRoute(webServer, getStatus));
+    disposers.push(attachStatusRoute(webServer, getStatus, inbound));
 
     log('info', `[a2a-next] server up: ${endpointPath} (card ${advertise}/.well-known/agent-card.json); peers=${peerStatus.length}, tools=${peerTools.length}`);
 

@@ -16,12 +16,15 @@ import {
   A2A_METHODS, RPC_ERRORS, TASK_STATES, DEFAULT_CARD_PATH, DEFAULT_CARD_ALT_PATH,
 } from './protocol.js';
 import type { InboundExecutor } from './executor.js';
+import { authorizeInbound, type InboundPolicy } from './inbound-auth.js';
 
 export interface ServerOptions {
   readonly card: AgentCard;
   readonly endpointPath: string;     // JSON-RPC endpoint (POST)
   readonly executor: InboundExecutor;
   readonly enabled: boolean;
+  /** Conversation-surface policy; the AgentCard stays public by design. */
+  readonly inbound: InboundPolicy;
 }
 
 interface Route { kind: 'exact'; path: string; handler: (req: IncomingMessage, res: ServerResponse) => void | Promise<void> }
@@ -81,6 +84,10 @@ export class A2AServer {
   private async handleRpc(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.method !== 'POST') { sendJson(res, 405, { error: 'method not allowed' }); return; }
     if (!this.opts.enabled) { sendJson(res, 503, { error: 'a2a server disabled' }); return; }
+    // Conversation surface: authorised here, in the plugin, so an install that omits any other
+    // companion package is still safe. Discovery (the card routes above) stays public.
+    const verdict = authorizeInbound(req, this.opts.inbound);
+    if (!verdict.ok) { sendJson(res, verdict.status, { error: verdict.message }); return; }
 
     let payload: JsonRpcRequest;
     try {
