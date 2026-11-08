@@ -1,6 +1,7 @@
 {
   "name": "dsh-astra-a2a",
   "version": "0.2.0",
+  "private": true,
   "description": "A2A v1.0 bidirectional plugin for DeepSeek Harness: spec-clean server (AgentCard + JSON-RPC + SSE), streaming and non-streaming client, durable tasks with restart reconciliation, push notifications, outbound peer bridge, and a WebUI settings panel.",
   "type": "module",
   "main": "lib/index.js",
