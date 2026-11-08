@@ -13,9 +13,9 @@ pnpm typecheck
 ## Install into a profile
 
 ```bash
-DSH_HOME=~/.dsh dsh plugin --profile <profile> add /path/to/dsh-a2a-next
-# then add the `- id: a2a-next` row (with config) to the profile patch
-dsh --profile <profile> --dump-config | grep -c 'id: a2a-next'   # must print 1
+DSH_HOME=~/.dsh dsh plugin --profile <profile> add /path/to/dsh-astra-a2a
+# then add the `- id: astra-a2a` row (with config) to the profile patch
+dsh --profile <profile> --dump-config | grep -c 'id: astra-a2a'   # must print 1
 ```
 
 `--dump-config` printing two rows means the bundle patch and the profile patch
@@ -106,7 +106,7 @@ Delivery is best effort: 5 s timeout, one retry, failures logged only.
 ```bash
 git pull
 pnpm install && pnpm build
-dsh plugin --profile <profile> add /path/to/dsh-a2a-next   # refresh the installed copy
+dsh plugin --profile <profile> add /path/to/dsh-astra-a2a   # refresh the installed copy
 systemctl --user restart <profile service>
 ```
 

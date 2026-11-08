@@ -186,7 +186,7 @@ export class InboundExecutor {
         void this.notifyTerminal(record);
       }
     }
-    console.error('[a2a-next] task store restored: %d records, %d in-flight marked failed', stored.length, recovered);
+    console.error('[astra-a2a] task store restored: %d records, %d in-flight marked failed', stored.length, recovered);
     this.persist();
   }
 
@@ -222,9 +222,9 @@ export class InboundExecutor {
           signal: AbortSignal.timeout(5_000),
         });
         if (res.ok) return;
-        console.error('[a2a-next] webhook %s attempt %d → HTTP %d', url, attempt, res.status);
+        console.error('[astra-a2a] webhook %s attempt %d → HTTP %d', url, attempt, res.status);
       } catch (err) {
-        console.error('[a2a-next] webhook %s attempt %d failed: %s', url, attempt, (err as Error).message);
+        console.error('[astra-a2a] webhook %s attempt %d failed: %s', url, attempt, (err as Error).message);
       }
       if (attempt === 1) await new Promise((r) => setTimeout(r, 2_000));
     }
@@ -264,17 +264,17 @@ export class InboundExecutor {
     const setup = preset
       ? async (agentCtx: unknown): Promise<void> => {
           await this.opts.presets!.mount(agentCtx, preset);
-          console.error('[a2a-next] mounted preset=%s for session=%s', preset, sessionId);
+          console.error('[astra-a2a] mounted preset=%s for session=%s', preset, sessionId);
           // 诊断: 官方 inspectCompositions — 看该 Agent 绑定的真实 revision + active modules
           const inspect = (this.opts.presets as unknown as { inspectCompositions?: (ctx: unknown) => Array<{ id: string; modules: Array<{ moduleName: string }>; leakedServices: string[] }> }).inspectCompositions;
           if (typeof inspect === 'function') {
             try {
               const comps = inspect.call(this.opts.presets, agentCtx);
               for (const c of comps) {
-                console.error('[a2a-next] inspect id=%s leaked=%j modules=%s', c.id, c.leakedServices, c.modules.map((m) => m.moduleName).join(','));
+                console.error('[astra-a2a] inspect id=%s leaked=%j modules=%s', c.id, c.leakedServices, c.modules.map((m) => m.moduleName).join(','));
               }
-            } catch (e) { console.error('[a2a-next] inspect failed:', (e as Error).message); }
-          } else { console.error('[a2a-next] inspectCompositions NOT available on presets svc'); }
+            } catch (e) { console.error('[astra-a2a] inspect failed:', (e as Error).message); }
+          } else { console.error('[astra-a2a] inspectCompositions NOT available on presets svc'); }
         }
       : undefined;
     const meta: Record<string, unknown> = { cwd: this.opts.cwd };
@@ -295,7 +295,7 @@ export class InboundExecutor {
       // dsh create() rejects when the id is taken; wording varies by version
       // ("already exists" / "already owns" / "persisted"). Fall back to resume.
       const msg = (err as Error).message;
-      console.error('[a2a-next] agents.create failed:', msg, '| stack:', (err as Error).stack);
+      console.error('[astra-a2a] agents.create failed:', msg, '| stack:', (err as Error).stack);
       if (/already|persisted|exists/i.test(msg)) {
         const resumeBase: Record<string, unknown> = { resumeSessionId: sessionId };
         if (agentOptions) resumeBase.agentOptions = agentOptions;
@@ -303,7 +303,7 @@ export class InboundExecutor {
         try {
           handle = await this.registry.resume(resumeBase);
         } catch (rerr) {
-          console.error('[a2a-next] agents.resume failed:', (rerr as Error).message);
+          console.error('[astra-a2a] agents.resume failed:', (rerr as Error).message);
           throw rerr;
         }
       } else {
@@ -313,7 +313,7 @@ export class InboundExecutor {
     // Group A2A sessions under one workspace (best-effort; never blocks a turn).
     if (this.opts.workspace) {
       try { await this.opts.workspace.bind(sessionId); }
-      catch (err) { console.error('[a2a-next] workspace bind failed:', (err as Error).message); }
+      catch (err) { console.error('[astra-a2a] workspace bind failed:', (err as Error).message); }
     }
     // create/resume return an AgentHandle — the live agent is `.agent`.
     const agent = handle.agent;
@@ -329,12 +329,12 @@ export class InboundExecutor {
     try {
       const resolved = await this.opts.presets.resolve(this.opts.agentPreset);
       if (!resolved?.id) throw new Error('preset roster resolved to no id');
-      console.error('[a2a-next] resolvePreset requested=%s resolved=%s broken=%s',
+      console.error('[astra-a2a] resolvePreset requested=%s resolved=%s broken=%s',
         this.opts.agentPreset ?? '(default)', resolved.id, (resolved as { broken?: unknown }).broken);
       return resolved.id;
     } catch (err) {
       // Fail loud: a session without a preset is tool-less (degenerates to text).
-      throw new Error(`a2a-next: failed to resolve agent preset: ${(err as Error).message}`);
+      throw new Error(`astra-a2a: failed to resolve agent preset: ${(err as Error).message}`);
     }
   }
 
@@ -365,7 +365,7 @@ export class InboundExecutor {
       id: crypto.randomUUID(),
       role: 'user',
       content: [{ type: 'text', text: prompt }],
-      source: { kind: 'plugin:a2a-next' },
+      source: { kind: 'plugin:astra-a2a' },
     });
     agent.send(userMessage, 'next-turn', true);
 
@@ -470,7 +470,7 @@ export class InboundExecutor {
         detached = true;
         this.persist();
         console.error(
-          '[a2a-next] wait budget %dms elapsed for task=%s (context=%s); turn continues, terminal state will follow',
+          '[astra-a2a] wait budget %dms elapsed for task=%s (context=%s); turn continues, terminal state will follow',
           budget, taskId, contextId,
         );
       }

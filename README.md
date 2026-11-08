@@ -1,4 +1,4 @@
-# dsh-a2a-next
+# dsh-astra-a2a
 
 Bidirectional [A2A v1.0](https://a2a-protocol.org/) capability for
 [DeepSeek Harness](https://github.com/deepseek-ai/dsh) agents — a spec-clean
@@ -27,11 +27,11 @@ than forked from an existing plugin.
 
 ```bash
 # host half (server + outbound tools)
-dsh plugin --profile <profile> add /path/to/dsh-a2a-next
+dsh plugin --profile <profile> add /path/to/dsh-astra-a2a
 
 # the profile patch owns registration (the bundle patch ships empty `[]`)
-# add `- id: a2a-next` with your config, then restart the profile
-dsh --profile <profile> --dump-config | grep -A3 'id: a2a-next'
+# add `- id: astra-a2a` with your config, then restart the profile
+dsh --profile <profile> --dump-config | grep -A3 'id: astra-a2a'
 ```
 
 Full configuration reference: [`docs/configuration.md`](docs/configuration.md).
@@ -40,8 +40,8 @@ Deployment and troubleshooting: [`docs/operations.md`](docs/operations.md).
 ## Minimal configuration
 
 ```yaml
-- id: a2a-next
-  name: dsh-a2a-next
+- id: astra-a2a
+  name: dsh-astra-a2a
   inject:
     - webServer
     - agents

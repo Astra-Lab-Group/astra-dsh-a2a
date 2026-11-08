@@ -3,7 +3,7 @@
 ## Remotes
 
 - `origin` → private Forgejo instance, owner `alrcatraz`, repository
-  `dsh-a2a-next`. Trust level **L1** (private authority, not a mirror).
+  `dsh-astra-a2a`. Trust level **L1** (private authority, not a mirror).
 - No public projection exists; nothing in this repository is copied elsewhere.
 
 ## Branch model for this remote

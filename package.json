@@ -1,13 +1,16 @@
 {
-  "name": "dsh-a2a-next",
-  "version": "0.1.2",
-  "description": "A2A v1.0 bidirectional plugin for DeepSeek Harness: spec-clean server (AgentCard + JSON-RPC + SSE), durable tasks with restart reconciliation, push notifications, outbound peer bridge, and a WebUI settings panel.",
+  "name": "dsh-astra-a2a",
+  "version": "0.2.0",
+  "description": "A2A v1.0 bidirectional plugin for DeepSeek Harness: spec-clean server (AgentCard + JSON-RPC + SSE), streaming and non-streaming client, durable tasks with restart reconciliation, push notifications, outbound peer bridge, and a WebUI settings panel.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
-    "./client": "./lib/ui.js"
+    "./client": "./lib/ui.js",
+    "./a2a-client": "./lib/client.js",
+    "./protocol": "./lib/protocol.js",
+    "./service": "./lib/service.js"
   },
   "files": [
     "lib",
@@ -16,6 +19,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck:test": "tsc -p tsconfig.test.json",
+    "test": "npm run build && node --experimental-strip-types --test \"test/*.test.ts\"",
     "build:client": "bash scripts/build-client.sh"
   },
   "license": "MIT",

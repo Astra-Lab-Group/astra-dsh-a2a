@@ -1,5 +1,5 @@
 /**
- * dsh-a2a-next — cordis plugin entry.
+ * dsh-astra-a2a — cordis plugin entry.
  *
  * Composition (cordis wiring, matching dsh's own plugins):
  *   config  → validate (self-loop guard) → build AgentCard
@@ -29,9 +29,10 @@ import { validateConfig, type A2AConfig, ConfigError } from './config.js';
 import { registerPeerTools, type RegisteredTool, type ToolsLike } from './tools.js';
 import { attachStatusRoute, type A2AStatus, type PeerStatus } from './panel.js';
 import { resolveInboundPolicy } from './inbound-auth.js';
+import { A2A_SERVICE, createA2AService, type PeerEntry } from './service.js';
 import { DEFAULT_ENDPOINT_PATH, type AgentSkillDef } from './protocol.js';
 
-export const name = 'a2a-next';
+export const name = 'astra-a2a';
 /** Static dependency: cordis waits for webServer before calling apply (mirrors auth-exempt's `export const inject`). */
 export const inject = ['webServer'];
 
@@ -75,8 +76,8 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
     // Misconfiguration must fail loud at boot.
     throw new ConfigError((err as Error).message);
   }
-  if (!config.enabled) { log('info', '[a2a-next] disabled'); return; }
-  log('info', `[a2a-next] config loaded: agentPreset=${config.agentPreset ?? '(default)'} blockTimeoutMs=${config.blockTimeoutMs ?? config.turnTimeoutMs} inboundCwd=${config.inboundCwd ?? '(default)'}`);
+  if (!config.enabled) { log('info', '[astra-a2a] disabled'); return; }
+  log('info', `[astra-a2a] config loaded: agentPreset=${config.agentPreset ?? '(default)'} blockTimeoutMs=${config.blockTimeoutMs ?? config.turnTimeoutMs} inboundCwd=${config.inboundCwd ?? '(default)'}`);
 
   const start = async (c: PluginCtx): Promise<void> => {
     const fetchSvc = (key: string): unknown => {
@@ -96,8 +97,8 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
 
     const webServer = (fetchSvc('webServer') ?? c.webServer) as WebServerLike | undefined;
     const registry = optional<AgentRegistryLike>(fetchSvc('agents'), 'create');
-    if (!webServer) { log('warn', '[a2a-next] webServer service missing — no routes mounted'); return; }
-    if (!registry) { log('warn', '[a2a-next] agent registry missing — inbound disabled (outbound tools only)'); }
+    if (!webServer) { log('warn', '[astra-a2a] webServer service missing — no routes mounted'); return; }
+    if (!registry) { log('warn', '[astra-a2a] agent registry missing — inbound disabled (outbound tools only)'); }
 
     const endpointPath = config.endpointPath ?? DEFAULT_ENDPOINT_PATH;
     const advertise = config.advertiseUrl!.replace(/\/+$/, '');
@@ -127,7 +128,7 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
           bind: async (sessionId: string): Promise<void> => {
             const ws = await wsReg.create(inboundCwd, 'A2A Sessions');
             await ws.attachSession(sessionId);
-            console.error('[a2a-next] attached session=%s to workspace=%s', sessionId, ws.id);
+            console.error('[astra-a2a] attached session=%s to workspace=%s', sessionId, ws.id);
           },
         }
       : undefined;
@@ -148,9 +149,9 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
 
     const inbound = resolveInboundPolicy(config);
     if (inbound.mode === 'off') {
-      log('warn', '[a2a-next] inboundAuth=off — the conversation surface accepts every caller; set inboundAuth=key (and inboundApiKeyEnv) once callers send the bearer');
+      log('warn', '[astra-a2a] inboundAuth=off — the conversation surface accepts every caller; set inboundAuth=key (and inboundApiKeyEnv) once callers send the bearer');
     } else {
-      log('info', `[a2a-next] inbound auth: mode=${inbound.mode}, keys=${inbound.keys.length}`);
+      log('info', `[astra-a2a] inbound auth: mode=${inbound.mode}, keys=${inbound.keys.length}`);
     }
 
     const server = executor ? new A2AServer({ card, endpointPath, executor, enabled: true, inbound }) : undefined;
@@ -162,7 +163,7 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
     const peerStatus: PeerStatus[] = [];
     if (tools && config.peers?.length) {
       for (const peer of config.peers) {
-        if (peer.name === config.agentName) { log('warn', `[a2a-next] skipping self peer "${peer.name}"`); continue; }
+        if (peer.name === config.agentName) { log('warn', `[astra-a2a] skipping self peer "${peer.name}"`); continue; }
         try {
           const regs = await registerPeerTools(tools, {
             peerName: peer.name,
@@ -172,10 +173,10 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
           });
           peerTools.push(...regs);
           peerStatus.push({ name: peer.name, url: peer.url, connected: true, tools: regs.map((r) => r.name) });
-          log('info', `[a2a-next] peer "${peer.name}" → ${regs.length} tool(s): ${regs.map((r) => r.name).join(', ')}`);
+          log('info', `[astra-a2a] peer "${peer.name}" → ${regs.length} tool(s): ${regs.map((r) => r.name).join(', ')}`);
         } catch (err) {
           peerStatus.push({ name: peer.name, url: peer.url, connected: false, tools: [], error: (err as Error).message });
-          log('warn', `[a2a-next] peer "${peer.name}" unreachable: ${(err as Error).message}`);
+          log('warn', `[astra-a2a] peer "${peer.name}" unreachable: ${(err as Error).message}`);
         }
       }
     }
@@ -194,21 +195,41 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
     };
     disposers.push(attachStatusRoute(webServer, getStatus, inbound));
 
-    log('info', `[a2a-next] server up: ${endpointPath} (card ${advertise}/.well-known/agent-card.json); peers=${peerStatus.length}, tools=${peerTools.length}`);
+    // Expose the outbound client as an injectable service so other plugins
+    // (an orchestrator, say) send to a peer without reimplementing AgentCard
+    // discovery and SSE framing. Built from the same peer table the tool
+    // registration used, so a peer the tools can reach is a peer the service
+    // can reach — no second list to drift.
+    const servicePeers: PeerEntry[] = (config.peers ?? []).map((peer) => ({
+      name: peer.name,
+      url: peer.url,
+      ...(peer.bearerToken !== undefined ? { bearerToken: peer.bearerToken } : {}),
+      ...(config.blockTimeoutMs !== undefined ? { timeoutMs: config.blockTimeoutMs } : {}),
+    }));
+    const provideService = (ctx as { reflect?: { provide?: (n: string, v: unknown) => () => void } }).reflect?.provide;
+    if (typeof provideService === 'function') {
+      // The plugin context may not expose the reflection layer (it is absent on
+      // some compositions) — when it is, register and dispose with the rest.
+      const dispose = provideService(A2A_SERVICE, createA2AService(servicePeers));
+      if (typeof dispose === 'function') disposers.push(dispose);
+      log('info', `[astra-a2a] service "${A2A_SERVICE}" provided for ${servicePeers.length} peer(s)`);
+    }
+
+    log('info', `[astra-a2a] server up: ${endpointPath} (card ${advertise}/.well-known/agent-card.json); peers=${peerStatus.length}, tools=${peerTools.length}`);
 
     c.effect?.(() => () => {
       for (const d of disposers) { try { d(); } catch { /* ignore */ } }
       for (const t of peerTools) { try { t.dispose(); } catch { /* ignore */ } }
       void executor?.disposeAll();
-    }, 'a2a-next.dispose');
+    }, 'astra-a2a.dispose');
   };
 
   // The cordis way: wait for the service we mount routes on, then start.
   if (typeof ctx.inject === 'function') {
     ctx.inject(['webServer'], (c) => {
-      void start(c).catch((err) => { const m = `[a2a-next] startup failed: ${(err as Error).stack || (err as Error).message}`; try { process.stderr.write(m + '\n'); } catch {} log('error', m); });
+      void start(c).catch((err) => { const m = `[astra-a2a] startup failed: ${(err as Error).stack || (err as Error).message}`; try { process.stderr.write(m + '\n'); } catch {} log('error', m); });
     });
   } else {
-    void start(ctx).catch((err) => log('error', `[a2a-next] startup failed: ${(err as Error).message}`));
+    void start(ctx).catch((err) => log('error', `[astra-a2a] startup failed: ${(err as Error).message}`));
   }
 }

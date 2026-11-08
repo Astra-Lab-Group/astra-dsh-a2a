@@ -36,7 +36,7 @@ const readBody = (req: IncomingMessage, limit = 4 * 1024 * 1024): Promise<string
     let size = 0;
     req.on('data', (c: Buffer) => {
       size += c.length;
-      if (size > limit) { reject(new Error('a2a-next: request body too large')); req.destroy(); return; }
+      if (size > limit) { reject(new Error('astra-a2a: request body too large')); req.destroy(); return; }
       chunks.push(c);
     });
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));

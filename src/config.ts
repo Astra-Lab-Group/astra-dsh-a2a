@@ -58,7 +58,7 @@ export interface A2AConfig {
 const absHttp = (u: string): boolean => { try { const x = new URL(u); return x.protocol === 'http:' || x.protocol === 'https:'; } catch { return false; } };
 const norm = (u: string): string => u.replace(/\/+$/, '');
 
-export class ConfigError extends Error { constructor(m: string) { super(`a2a-next: ${m}`); this.name = 'ConfigError'; } }
+export class ConfigError extends Error { constructor(m: string) { super(`astra-a2a: ${m}`); this.name = 'ConfigError'; } }
 
 /**
  * Validate config. Returns the normalized config or throws ConfigError.

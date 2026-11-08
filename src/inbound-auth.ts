@@ -63,13 +63,13 @@ export function authorizeInbound(req: IncomingMessage, policy: InboundPolicy): I
     return {
       ok: false,
       status: 403,
-      message: 'a2a-next: inboundAuth=key but no key is configured (set inboundApiKeyEnv or inboundApiKeys)',
+      message: 'astra-a2a: inboundAuth=key but no key is configured (set inboundApiKeyEnv or inboundApiKeys)',
     };
   }
   if (presented === undefined) {
-    return { ok: false, status: 401, message: 'a2a-next: missing Authorization: Bearer <key>' };
+    return { ok: false, status: 401, message: 'astra-a2a: missing Authorization: Bearer <key>' };
   }
-  return { ok: false, status: 401, message: 'a2a-next: invalid bearer key' };
+  return { ok: false, status: 401, message: 'astra-a2a: invalid bearer key' };
 }
 
 /** Resolve the policy from config + environment; empty key list means "no key configured". */
