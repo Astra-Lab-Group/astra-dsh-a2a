@@ -36,9 +36,8 @@ function useStatus(): { status: A2AStatus | null; error: string | null } {
 }
 
 /** Settings card body. */
-export function A2ACard(props: PropsRuntime<'plugins.item'>) {
+export function A2ACard(_props: PropsRuntime<'plugins.bundle.config'>) {
   const { status, error } = useStatus()
-  if (props.view === 'summary') return <>A2A server, peers and inbound tasks.</>
   if (error !== null) return <p>A2A status unavailable: {error}</p>
   if (status === null) return <p>Loading A2A status…</p>
   return (
