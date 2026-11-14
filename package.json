@@ -8,7 +8,6 @@
   "exports": {
     ".": "./lib/index.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
-    "./client": "./lib/ui.js",
     "./a2a-client": "./lib/client.js",
     "./protocol": "./lib/protocol.js",
     "./service": "./lib/service.js"
@@ -24,7 +23,7 @@
     "test": "npm run build && node --experimental-strip-types --test \"test/*.test.ts\"",
     "build:client": "bash scripts/build-client.sh"
   },
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "engines": {
     "node": ">=20"
   },
@@ -40,7 +39,7 @@
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "*"
+    "@deepseek-ai/cordis": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
