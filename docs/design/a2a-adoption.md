@@ -75,6 +75,7 @@ form, not the historical one:
 | session title = prompt summary (40 chars) | keep |
 | session naming `a2a-<contextId>` | **drop** — session ids come from the harness; the mapping is the identity |
 | legacy record repair on boot | keep until the first release, then remove |
+| session fork / persisted delete | not in the A2A spec; the operations enter via the host contract once the harness persistence capability lands (patch candidate, see the harness critique) |
 
 ## Storage policy
 
