@@ -15,6 +15,8 @@ import { dirname } from 'node:path'
 export interface StoredTask {
   taskId: string
   contextId: string
+  /** The internal session id the Host mapped this context to. */
+  sessionId?: string
   state: string
   replyText: string
   error?: string

@@ -19,8 +19,7 @@
  * `sessionTitle` are optional in a minimal composition.
  */
 
-import type { AgentPresetsLike, AgentDefaultModelLike, SessionTitleLike, AgentRegistryLike } from './executor.js';
-import { InboundExecutor } from './executor.js';
+import { InboundExecutor, type ProtocolHostLike } from './executor.js';
 import { TaskStore } from './store.js';
 import { dirname, join } from 'node:path';
 import { A2AServer } from './server.js';
@@ -33,6 +32,15 @@ import { A2A_SERVICE, createA2AService, type PeerEntry } from './service.js';
 import { DEFAULT_ENDPOINT_PATH, type AgentSkillDef } from './protocol.js';
 
 export const name = 'astra-a2a';
+/** Minimal structural slices of the harness services the factory consumes. */
+interface AgentPresetsLike {
+  resolve(presetId?: string): Promise<{ id: string }>;
+  mount(agentCtx: unknown, presetId: string): Promise<void> | void;
+}
+interface AgentDefaultModelLike {
+  currentSelection(): { provider?: string; model?: string; reasoningEffort?: string } | undefined;
+}
+
 /** Static dependency: cordis waits for webServer before calling apply (mirrors auth-exempt's `export const inject`). */
 export const inject = ['webServer'];
 
@@ -96,9 +104,7 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
     };
 
     const webServer = (fetchSvc('webServer') ?? c.webServer) as WebServerLike | undefined;
-    const registry = optional<AgentRegistryLike>(fetchSvc('agents'), 'create');
     if (!webServer) { log('warn', '[astra-a2a] webServer service missing — no routes mounted'); return; }
-    if (!registry) { log('warn', '[astra-a2a] agent registry missing — inbound disabled (outbound tools only)'); }
 
     const endpointPath = config.endpointPath ?? DEFAULT_ENDPOINT_PATH;
     const advertise = config.advertiseUrl!.replace(/\/+$/, '');
@@ -114,32 +120,37 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
 
     const presets = optional<AgentPresetsLike>(fetchSvc('agentPresets'), 'resolve');
     const defaultModel = optional<AgentDefaultModelLike>(fetchSvc('agentDefaultModel'), 'currentSelection');
-    const title = optional<SessionTitleLike>(fetchSvc('sessionTitle'), 'rename');
     const inboundCwd = config.inboundCwd ?? `${process.cwd()}/a2a-sessions`;
-    // Optional: group A2A sessions under one named workspace (host capability).
-    const wsReg = fetchSvc('workspaceRegistry') as {
-      create(path: string, title?: string): Promise<{ id: string; attachSession(sessionId: string): Promise<void> }>;
-    } | undefined;
+    // Workspace grouping is a harness-side interpretation of the creation
+    // payload; the adapter only carries the intent.
+    const workspaceTitle = 'A2A Sessions';
     // Durable task registry: identity must survive a restart (A2A §4: the
     // server is the authority on task state), so records live on disk.
     const store = new TaskStore(config.statePath ?? join(dirname(inboundCwd), 'a2a-tasks.json'));
-    const workspace = wsReg !== undefined && typeof wsReg.create === 'function'
-      ? {
-          bind: async (sessionId: string): Promise<void> => {
-            const ws = await wsReg.create(inboundCwd, 'A2A Sessions');
-            await ws.attachSession(sessionId);
-            console.error('[astra-a2a] attached session=%s to workspace=%s', sessionId, ws.id);
-          },
-        }
-      : undefined;
-    const executor = registry
-      ? new InboundExecutor(registry, {
-          cwd: inboundCwd,
-          ...(config.agentPreset ? { agentPreset: config.agentPreset } : {}),
-          ...(presets ? { presets } : {}),
-          ...(defaultModel ? { defaultModel } : {}),
-          ...(title ? { title } : {}),
-          ...(workspace ? { workspace } : {}),
+
+    // The Protocol Host owns session mapping, creation and prompts; the
+    // adapter registers a session factory so brand-new inbound sessions carry
+    // the preset mount, workspace cwd, model and title they need.
+    const host = optional<ProtocolHostLike>(fetchSvc('protocolHost'), 'ensureSession');
+    const summarize = (prompt: string, max = 40): string => {
+      const text = prompt.replace(/\s+/g, ' ').trim();
+      return text.length <= max ? text || '(empty)' : `${text.slice(0, max)}…`;
+    };
+    const sessionFactory = async (firstPrompt?: string): Promise<Record<string, unknown>> => {
+      const options: Record<string, unknown> = { cwd: inboundCwd, workspace: workspaceTitle };
+      if (config.agentPreset) {
+        const preset = presets ? await presets.resolve(config.agentPreset) : undefined;
+        options.agentPreset = preset?.id ?? config.agentPreset;
+      }
+      const model = defaultModel?.currentSelection();
+      if (model?.model && model.provider) {
+        options.agentOptions = { provider: model.provider, model: model.model, ...(model.reasoningEffort ? { reasoningEffort: model.reasoningEffort } : {}) };
+      }
+      if (firstPrompt) options.title = `A2A: ${summarize(firstPrompt)}`;
+      return options;
+    };
+    const executor = host
+      ? new InboundExecutor(host, {
           store,
           ...((config.blockTimeoutMs ?? config.turnTimeoutMs) !== undefined
             ? { blockTimeoutMs: config.blockTimeoutMs ?? config.turnTimeoutMs }

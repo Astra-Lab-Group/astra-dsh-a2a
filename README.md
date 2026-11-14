@@ -1,10 +1,13 @@
-# dsh-astra-a2a
+# astra-dsh-a2a
 
-Bidirectional [A2A v1.0](https://a2a-protocol.org/) capability for
-[DeepSeek Harness](https://github.com/deepseek-ai/dsh) agents — a spec-clean
-server that lets other agents call this one, an outbound bridge that lets it
-call them, and a WebUI settings panel. Written from the specification rather
-than forked from an existing plugin.
+Thin [A2A v1.0](https://a2a-protocol.org/) adapter for
+[Astra Harness](https://github.com/deepseek-ai/deepseek-harness) agents: a
+spec-clean server that lets other agents call this one, an outbound bridge
+that lets it call them, and a WebUI settings panel. Session mapping, creation
+and prompts live in the `astra-dsh-protocol-host` package of the same
+distribution; this package owns the wire protocol, task records and push
+webhooks. Written from the specification rather than forked
+from an existing plugin.
 
 ## What it does
 
