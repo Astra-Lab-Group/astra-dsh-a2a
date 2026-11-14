@@ -70,7 +70,7 @@
 | 会话标题 = 提示词摘要（40 字符） | 保留 |
 | 会话命名 `a2a-<contextId>` | **放弃**——会话 id 来自宿主；映射即身份 |
 | 启动时的旧记录修复 | 保留至首个发行版，然后移除 |
-| 会话 fork / 持久化删除 | A2A 规范暂无；待宿主持久化能力落地（patch 候选，见 astra-harness critique）后经 Host 契约引入 |
+| 会话 fork / 持久化删除 | A2A 规范暂无；删除属于宿主契约（`deleteSession`），fork 随 rewind 消费者进入 |
 
 ## 存储政策
 
