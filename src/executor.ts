@@ -26,6 +26,7 @@ export interface ProtocolHostLike {
   ensureSession(
     key: { protocol: string; externalId: string },
     firstPrompt?: string,
+    createOptions?: Record<string, unknown>,
   ): Promise<string>;
   prompt(
     key: { protocol: string; externalId: string },
@@ -37,6 +38,12 @@ export interface ProtocolHostLike {
 export interface ExecutorOptions {
   /** Durable task registry; without it, task identity dies with the process. */
   store?: TaskStore;
+  /**
+   * Harness-specific creation payload for a brand-new session (preset mount,
+   * cwd, workspace, model, title). The Host consults it only when no mapping
+   * exists — on a resume it is ignored, so computing it per turn is safe.
+   */
+  createOptions?: (firstPrompt?: string) => Promise<Record<string, unknown> | undefined> | Record<string, unknown> | undefined;
   /** Max ms to await a turn before returning TASK_STATE_WORKING (defensive). */
   /** Wait budget for blocking calls; elapsed budget detaches, never aborts. */
   blockTimeoutMs?: number;
@@ -264,9 +271,14 @@ export class InboundExecutor {
       this.active.add(contextId);
       try {
         // The Host owns the mapping: resume the session for this context or
-        // create one (the session factory carries preset/cwd/title — the
-        // first prompt titles the session).
-        await this.host.ensureSession(hostKeyFor(contextId), prompt);
+        // create one. The payload reaches creation only (the Host ignores it
+        // on a resume), so building it per turn is safe; the mapped session id
+        // goes back onto the record for cross-correlation.
+        const createOptions = this.opts.createOptions
+          ? await this.opts.createOptions(prompt)
+          : undefined;
+        const sessionId = await this.host.ensureSession(hostKeyFor(contextId), prompt, createOptions);
+        record.sessionId = sessionId;
         const reply = await this.runTurn(contextId, prompt, signal, flags);
         // A CancelTask settles the record before the turn unwinds; never
         // overwrite a terminal state that another path already decided.

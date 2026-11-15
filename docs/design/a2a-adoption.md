@@ -1,9 +1,8 @@
-# A2A adoption of the Protocol Host — design
+# A2A adapter on the Protocol Host
 
-Status: adopted design (implementation pending)
-Scope: how `astra-dsh-a2a` becomes a thin A2A adapter over
-`astra-dsh-protocol-host`; what stays, what moves, and which host contract
-amendments the move requires. The wire protocol and the module inventory are
+Status: implemented
+Scope: how `astra-dsh-a2a` serves A2A peers as a thin adapter over
+`astra-dsh-protocol-host`. The wire protocol and the module inventory are
 described here; the host boundary lives in the astra-harness
 `docs/design/protocol-host.md`.
 
@@ -14,56 +13,67 @@ Decided in this order; earlier sources win on conflict:
 1. the external A2A protocol specification (wire shapes, task states, AgentCard);
 2. the harness capability needs (what a DSH orchestrator must expose to peers);
 3. the constellation blueprint (peer discovery, identity);
-4. the existing implementation, as reference only — no upstream package exists,
-   so nothing here is a compatibility promise to it.
+4. the previous in-package implementation, as reference only — no upstream
+   package exists, so nothing here is a compatibility promise to it.
 
-## Module mapping
+## Division of labour
 
-| Module | Verdict | Notes |
-|:--|:--|:--|
-| `protocol.ts` | keep | A2A wire shapes and task states |
-| `card.ts` | keep | AgentCard assembly |
-| `server.ts` | keep | inbound HTTP/SSE transport |
-| `inbound-auth.ts` | keep | three-tier inbound auth (off/loopback/key) |
-| `client.ts` | keep | outbound peer client |
-| `tools.ts` | keep | one tool per peer skill |
-| `store.ts` | keep, amended | task records gain `sessionId` (see below) |
-| `panel.ts`, `config.ts`, `index.ts` | keep, rewire | settings and mounting against the new executor |
-| `executor.ts` | **rewrite** | session orchestration delegates to the Host (below) |
-| `service.ts` | keep | outbound `send/stream` never touched the session layer |
+The adapter carries what is A2A's alone: wire shapes, task records, restart
+reconciliation, push webhooks, blocking budgets, the per-context turn queue,
+and the creation payload an inbound session needs. The Protocol Host carries
+the session layer: identity, mapping, creation, model selection, prompt, cancel,
+teardown. The host never learns what a preset or a context id is; the adapter
+never holds a session map.
 
-## Host contract amendments required
+## Module inventory
 
-The survey found two gaps in the host contract; both are L2 changes on
-`astra-dsh-protocol-host`, landed before this rewrite:
-
-1. **`prompt` returns the turn result.** A2A `SendMessage` must answer with the
-   task outcome (reply text, terminal state, artifacts). The contract changes
-   from `Promise<void>` to `Promise<TurnResult>`; streaming updates stay on the
-   native event plane.
-2. **`createSession` accepts a session factory.** Inbound sessions need a
-   preset mount, a workspace cwd and a title — knowledge that belongs to the
-   adapter. The factory is supplied by the adapter at registration; the Host
-   never learns what a preset is (decision A of 2026-11-14).
-
-## Executor rewrite map
-
-| Current executor concern | Goes to |
+| Module | Role |
 |:--|:--|
-| `sessionIdForContext` + `handles` map | `host.ensureSession` (durable mapping) |
-| preset resolution and mount, cwd meta, title | the adapter's session factory |
-| default model selection | `host.selectModel` at session creation |
-| `runTurn` / `agent.send` / `whenIdle` / `deriveMessages` | `backend.prompt` (returns the turn result) |
-| cancel detaches the wait, never aborts | `host.cancel`; abort semantics decided at the backend boundary |
-| task records (`TaskRecord`) | stays in `store.ts`; each record now carries `sessionId` |
-| restart reconciliation (in-flight → FAILED with reason) | stays in `store.ts` + executor; webhook unchanged |
-| push webhook (`notifyTerminal`) | stays in the adapter |
-| per-context disposers and halt bookkeeping | stays (the adapter's turn-queue lifecycle stays adapter-side; the harness agent lifecycle itself is the Host backend's) |
+| `protocol.ts` | A2A wire shapes and task states |
+| `card.ts` | AgentCard assembly |
+| `server.ts` | inbound HTTP/SSE transport |
+| `inbound-auth.ts` | three-tier inbound auth (off/loopback/key) |
+| `client.ts` | outbound peer client |
+| `tools.ts` | one tool per peer skill |
+| `store.ts` | task records, each carrying the `sessionId` the Host mapped |
+| `panel.ts`, `config.ts`, `index.ts` | settings and mounting; `index.ts` builds the per-creation payload |
+| `executor.ts` | inbound orchestration over the Host |
+| `service.ts` | outbound `send`/`stream`; never touches the session layer |
 
-## Behaviour decisions
+## Host contract
 
-Snapshot of current behaviour, decided explicitly; tests encode the decided
-form, not the historical one:
+Two decisions bound the adapter's dependency on the Host:
+
+1. **`prompt` returns the turn result.** A2A `SendMessage` answers with the task
+   outcome (reply text, terminal state, artifacts), so the contract is
+   `Promise<TurnResult>`; streaming updates stay on the native event plane.
+2. **The creation payload rides on `ensureSession`.** Inbound sessions need a
+   preset mount, a workspace cwd, a model and a title — knowledge that belongs
+   to the adapter. It is passed as the third argument, which the Host consults
+   only when no mapping exists; on a resume it is ignored. The Host forwards
+   the payload without interpreting it.
+
+Both are structural slices (`ProtocolHostLike`, `TurnResultLike`) declared in
+the adapter; it imports no host code.
+
+## Executor over the Host
+
+| Concern | Mechanism |
+|:--|:--|
+| context id → session | `host.ensureSession` — the durable mapping is the identity; no adapter-side handle map |
+| preset resolution and mount, cwd, workspace, title | the payload the adapter passes to `ensureSession`; the Host uses it at creation only |
+| default model | the payload's `agentOptions`, from `agentDefaultModel.currentSelection()` |
+| turn execution | `host.prompt`; the result's `state` and `replyText` become the task outcome |
+| cancellation | `host.cancel`; a blocking send detaches the wait and never aborts the turn |
+| task records (`TaskRecord`) | `store.ts`, each carrying `sessionId` |
+| restart reconciliation (in-flight → FAILED with reason) | `store.ts` + executor; webhooks unchanged |
+| push webhook (`notifyTerminal`) | the adapter, on every terminal transition |
+| per-context disposers and halt bookkeeping | the adapter's turn-queue lifecycle; the harness agent lifecycle is the Host backend's |
+| session teardown | `host.closeSession` / `host.deleteSession` |
+
+## Behaviour
+
+Decided explicitly; the tests encode the decided form, not the historical one:
 
 | Behaviour | Decision |
 |:--|:--|
@@ -73,34 +83,29 @@ form, not the historical one:
 | push webhook on every terminal transition, including restart reconciliation | keep |
 | blocking send detaches after `blockTimeoutMs`, never aborts | keep |
 | session title = prompt summary (40 chars) | keep |
-| session naming `a2a-<contextId>` | **drop** — session ids come from the harness; the mapping is the identity |
+| adapter-chosen session ids (`a2a-<contextId>`) | drop — session ids come from the harness; the mapping is the identity |
 | legacy record repair on boot | keep until the first release, then remove |
 | session fork / persisted delete | not in the A2A spec; deletion is part of the host contract (`deleteSession`), fork follows with the rewind consumer |
 
 ## Storage policy
 
-Task records live in the plugin's own store (existing `store.ts`), retained
-until the future session sweeper is designed; that sweeper, not this document,
-defines retention and cleanup semantics.
+Task records live in the plugin's own store (`store.ts`); the session mapping
+lives in the Host. Retention for task records is decided with the future
+session sweeper, which owns those semantics — not this document.
 
-## Migration path
+## Non-goals (v1)
 
-1. Host contract amendments land in `astra-dsh-protocol-host` (docs, tests,
-   code — one batch).
-2. Characterisation tests: pin the current executor behaviour from a stub
-   harness, then rewrite `executor.ts` against the Host; the pin assertions
-   are reviewed behaviour-by-behaviour against the table above and kept only
-   for the decided rows.
-3. `panel`/`config` rewiring; `AGENTS.md` and repository metadata updated in
-   the same batch.
-4. Live cutover of the two production orchestrators happens with the AH v1
-   bundle assembly, not per component.
+- Session fork over A2A; the wire has no method for it.
+- Per-peer model overrides beyond the factory's default selection.
+- Live cutover of the two production orchestrators: that happens with the AH v1
+  bundle assembly, not per component.
 
 ## Acceptance criteria
 
 - `pnpm test` covers every decided behaviour row.
-- No `executor` module imports harness internals beyond the structural slices.
-- The store's task records carry `sessionId`; restart reconciliation keeps its
-  explicit-reason semantics.
+- `executor` imports no harness internals; the Host and its result are
+  structural slices.
+- Store records carry `sessionId`; restart reconciliation keeps its explicit
+  reason.
 - The repository metadata describes a thin A2A adapter, not a session
   orchestrator.
