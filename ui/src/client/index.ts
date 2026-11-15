@@ -13,7 +13,7 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import { A2ACard } from './A2ACard.tsx'
 
 /** This bundle's package name: the entry key the Plugins page looks the card up by. */
-const BUNDLE = 'dsh-astra-a2a'
+const BUNDLE = 'astra-dsh-a2a'
 
 /** Required services (cordis fiber inject). */
 export const inject = ['slots']

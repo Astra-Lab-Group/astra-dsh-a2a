@@ -1,5 +1,5 @@
 /**
- * dsh-astra-a2a — cordis plugin entry.
+ * astra-dsh-a2a — cordis plugin entry.
  *
  * Composition (cordis wiring, matching dsh's own plugins):
  *   config  → validate (self-loop guard) → build AgentCard
