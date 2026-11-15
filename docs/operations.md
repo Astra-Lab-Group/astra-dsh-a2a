@@ -13,7 +13,7 @@ pnpm typecheck
 ## Install into a profile
 
 ```bash
-DSH_HOME=~/.dsh dsh plugin --profile <profile> add /path/to/dsh-astra-a2a
+DSH_HOME=~/.dsh dsh plugin --profile <profile> add /path/to/astra-dsh-a2a
 # then add the `- id: astra-a2a` row (with config) to the profile patch
 dsh --profile <profile> --dump-config | grep -c 'id: astra-a2a'   # must print 1
 ```
@@ -106,7 +106,7 @@ Delivery is best effort: 5 s timeout, one retry, failures logged only.
 ```bash
 git pull
 pnpm install && pnpm build
-dsh plugin --profile <profile> add /path/to/dsh-astra-a2a   # refresh the installed copy
+dsh plugin --profile <profile> add /path/to/astra-dsh-a2a   # refresh the installed copy
 systemctl --user restart <profile service>
 ```
 

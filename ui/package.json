@@ -1,5 +1,5 @@
 {
-  "name": "@astra/dsh-astra-a2a-ui",
+  "name": "astra-dsh-a2a-ui",
   "description": "A2A settings page for the dsh web client Plugins page",
   "version": "0.1.0",
   "type": "module",

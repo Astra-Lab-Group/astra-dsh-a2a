@@ -30,7 +30,7 @@ from an existing plugin.
 
 ```bash
 # host half (server + outbound tools)
-dsh plugin --profile <profile> add /path/to/dsh-astra-a2a
+dsh plugin --profile <profile> add /path/to/astra-dsh-a2a
 
 # the profile patch owns registration (the bundle patch ships empty `[]`)
 # add `- id: astra-a2a` with your config, then restart the profile
@@ -44,7 +44,7 @@ Deployment and troubleshooting: [`docs/operations.md`](docs/operations.md).
 
 ```yaml
 - id: astra-a2a
-  name: dsh-astra-a2a
+  name: astra-dsh-a2a
   inject:
     - webServer
     - agents
