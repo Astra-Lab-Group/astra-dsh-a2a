@@ -152,6 +152,7 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
     const executor = host
       ? new InboundExecutor(host, {
           store,
+          createOptions: sessionFactory,
           ...((config.blockTimeoutMs ?? config.turnTimeoutMs) !== undefined
             ? { blockTimeoutMs: config.blockTimeoutMs ?? config.turnTimeoutMs }
             : {}),
@@ -217,7 +218,10 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
       ...(peer.bearerToken !== undefined ? { bearerToken: peer.bearerToken } : {}),
       ...(config.blockTimeoutMs !== undefined ? { timeoutMs: config.blockTimeoutMs } : {}),
     }));
-    const provideService = (ctx as { reflect?: { provide?: (n: string, v: unknown) => () => void } }).reflect?.provide;
+    const reflect = (ctx as { reflect?: { provide?: (n: string, v: unknown) => () => void } }).reflect;
+    // Bind before extracting: a bare `reflect.provide` loses `this` and cordis
+    // reads `this.ctx` inside, which crashes the whole plugin startup.
+    const provideService = reflect?.provide?.bind(reflect);
     if (typeof provideService === 'function') {
       // The plugin context may not expose the reflection layer (it is absent on
       // some compositions) — when it is, register and dispose with the rest.
