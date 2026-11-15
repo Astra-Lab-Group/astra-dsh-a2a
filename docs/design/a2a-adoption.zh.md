@@ -54,7 +54,7 @@
 | 任务记录（`TaskRecord`） | 留在 `store.ts`；每条记录携带 `sessionId` |
 | 重启对账（在途 → FAILED 带明确原因） | 留在 `store.ts` + 执行器；webhook 不变 |
 | push webhook（`notifyTerminal`） | 留在适配器 |
-| 每上下文 disposer 与停机簿记 | 留下（agent 生命周期是适配器职责） |
+| 每上下文 disposer 与停机簿记 | 留下（适配器自己的回合队列生命周期留在适配器侧；harness agent 的生命周期归 Host 后端） |
 
 ## 行为决策
 

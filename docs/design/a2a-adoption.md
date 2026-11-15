@@ -58,7 +58,7 @@ The survey found two gaps in the host contract; both are L2 changes on
 | task records (`TaskRecord`) | stays in `store.ts`; each record now carries `sessionId` |
 | restart reconciliation (in-flight → FAILED with reason) | stays in `store.ts` + executor; webhook unchanged |
 | push webhook (`notifyTerminal`) | stays in the adapter |
-| per-context disposers and halt bookkeeping | stays (agent lifecycle is adapter-side) |
+| per-context disposers and halt bookkeeping | stays (the adapter's turn-queue lifecycle stays adapter-side; the harness agent lifecycle itself is the Host backend's) |
 
 ## Behaviour decisions
 
