@@ -25,13 +25,14 @@ function harnessStub() {
   let next = 0
   const byKey = new Map<string, string>()
   const host: ProtocolHostLike = {
-    ensureSession: async (key, _firstPrompt) => {
+    ensureSession: async (key, _firstPrompt, options) => {
       // The Host dedups by (protocol, externalId) — the stub mirrors that.
       const k = `${key.protocol}\u0000${key.externalId}`
       const known = byKey.get(k)
       if (known) return known
       const id = `s${++next}`
       byKey.set(k, id)
+      createOptions.push(options)
       sessions.push(id)
       return id
     },
@@ -74,10 +75,16 @@ function message(contextId: string | undefined, text: string) {
   }
 }
 
-function executorWith(stub: ReturnType<typeof harnessStub>, store?: TaskStore, budget?: number) {
+function executorWith(
+  stub: ReturnType<typeof harnessStub>,
+  store?: TaskStore,
+  budget?: number,
+  createOptions?: ExecutorOptions['createOptions'],
+) {
   const opts: Omit<ExecutorOptions, 'host'> = {
     ...(store ? { store } : {}),
     ...(budget !== undefined ? { blockTimeoutMs: budget } : {}),
+    ...(createOptions ? { createOptions } : {}),
   }
   return new InboundExecutor(stub.host, opts)
 }
@@ -112,6 +119,21 @@ describe('InboundExecutor on the Protocol Host', () => {
     assert.equal(stub.sessions.length, 1)
     assert.equal(stub.prompts.length, 2)
     assert.deepEqual(stub.prompts.map((p) => p.message), ['turn one', 'turn two'])
+  })
+
+  it('passes the creation payload on creation only and records the session id on disk', async () => {
+    const stub = harnessStub()
+    const store = new TaskStore(join(dir, 'tasks.json'))
+    const executor = executorWith(stub, store, undefined, (firstPrompt?: string) => (
+      { cwd: '/tmp/a2a', title: `A2A: ${firstPrompt}` }
+    ))
+    const first = await executor.execute(message(undefined, 'turn one'), undefined)
+    assert.ok(first.task, 'SendMessageResponse.task is required')
+    await executor.execute(message(first.task.contextId, 'turn two'), undefined)
+    // One candidate payload per turn; only a creation consumes it.
+    assert.deepEqual(stub.createOptions, [{ cwd: '/tmp/a2a', title: 'A2A: turn one' }])
+    const stored = store.load()
+    assert.equal(stored.find((r) => r.taskId === first.task!.id)?.sessionId, stub.sessions[0])
   })
 
   it('settles a completed turn with artifacts', async () => {
