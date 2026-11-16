@@ -34,4 +34,4 @@ jobs:
           PIN=$(sed -n 's/.*(commit "\([0-9a-f]\{8\}\).*/\1/p' .guix/channels.scm | cut -c1-7)
           /run/current-system/profile/bin/guix --version | grep -q -- "$PIN" || { echo "guix pin mismatch: $PIN"; /run/current-system/profile/bin/guix --version; exit 1; }
           /run/current-system/profile/bin/guix shell -m .guix/manifest.scm -- \
-            bash -c 'corepack enable pnpm && pnpm install --frozen-lockfile && pnpm typecheck && pnpm typecheck:test && pnpm build && pnpm test'
+            bash -c 'corepack enable pnpm && pnpm install --frozen-lockfile && pnpm typecheck && pnpm build && pnpm typecheck:test && pnpm test'"
