@@ -68,6 +68,12 @@ interface PluginCtx {
   sessionTitle?: unknown;
 }
 
+/** The constellation service, described structurally (soft injection). */
+interface ConstellationLike {
+  ready?: () => Promise<void>
+  get?: (name: string) => Record<string, unknown> | undefined
+}
+
 export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
   const log = (level: 'info' | 'warn' | 'error', msg: string): void => {
     // Errors/warnings also go to stderr: cordis's logger level can filter
@@ -109,6 +115,25 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
     const endpointPath = config.endpointPath ?? DEFAULT_ENDPOINT_PATH;
     const advertise = config.advertiseUrl!.replace(/\/+$/, '');
 
+    // Soft-inject the constellation service: when the composition mounts it,
+    // this agent's own record (role/owner/device) rides on the card as the
+    // formal urn:astra:constellation:v1 extension; otherwise the card ships
+    // without extensions and peers keep their configured facts. A registry
+    // outage never delays or fails the mount.
+    const constellation = optional<ConstellationLike>(fetchSvc('constellation'), 'get');
+    let constellationFacts: { role?: string; owner?: string; host?: string } | undefined;
+    if (constellation !== undefined) {
+      if (typeof constellation.ready === 'function') { await constellation.ready().catch(() => undefined); }
+      const record = typeof constellation.get === 'function' ? constellation.get(config.agentName ?? '') : undefined;
+      if (record !== undefined) {
+        constellationFacts = {
+          role: typeof record.role === 'string' ? record.role : undefined,
+          owner: typeof record.owner === 'string' ? record.owner : undefined,
+          host: typeof record.host === 'string' ? record.host : undefined,
+        };
+      }
+    }
+
     const card = buildAgentCard({
       name: config.agentName ?? 'DSH Agent',
       description: config.agentDescription ?? 'DeepSeek Harness agent exposed over A2A v1.0',
@@ -116,6 +141,7 @@ export function apply(ctx: PluginCtx, rawConfig?: A2AConfig): void {
       advertiseUrl: advertise,
       endpointPath,
       skills: [] as AgentSkillDef[],
+      constellation: constellationFacts,
     });
 
     const presets = optional<AgentPresetsLike>(fetchSvc('agentPresets'), 'resolve');
