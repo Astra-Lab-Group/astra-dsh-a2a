@@ -54,5 +54,6 @@
     "astra-harness",
     "protocol-host",
     "agent"
-  ]
+  ],
+  "packageManager": "pnpm@12.16.1"
 }
