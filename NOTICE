@@ -1,0 +1,6 @@
+astra-dsh-a2a — part of the Astra Harness ecosystem.
+Copyright 2026 alrcatraz
+
+Released under the GNU Affero General Public License v3.0 (see LICENSE).
+The design it implements is documented in the astra-harness repository
+(docs/design/), which is also AGPL-3.0.

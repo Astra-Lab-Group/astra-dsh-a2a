@@ -7,8 +7,8 @@ one row. Registration is owned by the profile patch; the bundle patch ships
 ## Row shape
 
 ```yaml
-- id: a2a-next
-  name: dsh-a2a-next
+- id: astra-a2a
+  name: astra-dsh-a2a
   inject:
     - webServer
     - agents

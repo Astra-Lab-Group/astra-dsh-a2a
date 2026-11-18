@@ -1,14 +1,13 @@
 /**
  * WebUI status panel: a JSON status endpoint consumed by the Settings panel.
  *
- * Replaces the reference plugin's `/a2a/api` (which hard-locked non-loopback
- * callers with 403). This route rides the SAME trustedHosts fence as the rest
- * of the dsh surface — remote Trusted Hosts can read it, untrusted get 401/403
- * from the connection layer. It exposes read-only status (server on/off,
- * endpoint, card URL, peers + tool registration, recent tasks).
+ * Read-only status (server on/off, endpoint, card URL, peers + tool registration, recent
+ * tasks). It is gated by the same inbound policy as the conversation surface, so a remote
+ * caller without the bearer learns nothing here either.
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { authorizeInbound, type InboundPolicy } from './inbound-auth.js';
 
 interface Route { kind: 'exact'; path: string; handler: (req: IncomingMessage, res: ServerResponse) => void | Promise<void> }
 interface WebServerLike { register(route: Route): () => void }
@@ -31,11 +30,18 @@ export interface A2AStatus {
 }
 
 const STATUS_PATH = '/a2a/status';
-
 /** Attach the status route; returns a disposer. */
-export function attachStatusRoute(webServer: WebServerLike, getStatus: () => A2AStatus): () => void {
+export function attachStatusRoute(webServer: WebServerLike, getStatus: () => A2AStatus, inbound: InboundPolicy): () => void {
   const handler = (req: IncomingMessage, res: ServerResponse): void => {
     if (req.method !== 'GET') { res.writeHead(405).end(); return; }
+    // The status route exposes peers and task counts — same policy as the conversation surface.
+    const verdict = authorizeInbound(req, inbound);
+    if (!verdict.ok) {
+      const denied = JSON.stringify({ error: verdict.message });
+      res.writeHead(verdict.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(denied) });
+      res.end(denied);
+      return;
+    }
     const body = JSON.stringify(getStatus());
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(body) });
     res.end(body);

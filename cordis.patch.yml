@@ -1,4 +1,4 @@
 # Registration is owned by the profile patch (single instance).
-# Shipping an insert here as well produced two `a2a-next` rows and the empty
+# Shipping an insert here as well produced two `astra-a2a` rows and the empty
 # instance won — every configured value was silently ignored.
 []

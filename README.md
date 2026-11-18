@@ -1,10 +1,13 @@
-# dsh-a2a-next
+# astra-dsh-a2a
 
-Bidirectional [A2A v1.0](https://a2a-protocol.org/) capability for
-[DeepSeek Harness](https://github.com/deepseek-ai/dsh) agents — a spec-clean
-server that lets other agents call this one, an outbound bridge that lets it
-call them, and a WebUI settings panel. Written from the specification rather
-than forked from an existing plugin.
+Thin [A2A v1.0](https://a2a-protocol.org/) adapter for
+[Astra Harness](https://github.com/deepseek-ai/deepseek-harness) agents: a
+spec-clean server that lets other agents call this one, an outbound bridge
+that lets it call them, and a WebUI settings panel. Session mapping, creation
+and prompts live in the `astra-dsh-protocol-host` package of the same
+distribution; this package owns the wire protocol, task records and push
+webhooks. Written from the specification rather than forked
+from an existing plugin.
 
 ## What it does
 
@@ -27,11 +30,11 @@ than forked from an existing plugin.
 
 ```bash
 # host half (server + outbound tools)
-dsh plugin --profile <profile> add /path/to/dsh-a2a-next
+dsh plugin --profile <profile> add /path/to/astra-dsh-a2a
 
 # the profile patch owns registration (the bundle patch ships empty `[]`)
-# add `- id: a2a-next` with your config, then restart the profile
-dsh --profile <profile> --dump-config | grep -A3 'id: a2a-next'
+# add `- id: astra-a2a` with your config, then restart the profile
+dsh --profile <profile> --dump-config | grep -A3 'id: astra-a2a'
 ```
 
 Full configuration reference: [`docs/configuration.md`](docs/configuration.md).
@@ -40,8 +43,8 @@ Deployment and troubleshooting: [`docs/operations.md`](docs/operations.md).
 ## Minimal configuration
 
 ```yaml
-- id: a2a-next
-  name: dsh-a2a-next
+- id: astra-a2a
+  name: astra-dsh-a2a
   inject:
     - webServer
     - agents

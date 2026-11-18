@@ -15,6 +15,8 @@ import { dirname } from 'node:path'
 export interface StoredTask {
   taskId: string
   contextId: string
+  /** The internal session id the Host mapped this context to. */
+  sessionId?: string
   state: string
   replyText: string
   error?: string
@@ -42,7 +44,7 @@ export class TaskStore {
         Boolean(t) && typeof t.taskId === 'string' && typeof t.contextId === 'string' && typeof t.state === 'string')
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code
-      if (code !== 'ENOENT') console.error('[a2a-next] task store read failed:', (err as Error).message)
+      if (code !== 'ENOENT') console.error('[astra-a2a] task store read failed:', (err as Error).message)
       return []
     }
   }
@@ -58,7 +60,7 @@ export class TaskStore {
       writeFileSync(tmp, JSON.stringify({ version: 1, savedAt: Date.now(), tasks: list }), 'utf8')
       renameSync(tmp, this.file)
     } catch (err) {
-      console.error('[a2a-next] task store write failed:', (err as Error).message)
+      console.error('[astra-a2a] task store write failed:', (err as Error).message)
     }
   }
 }

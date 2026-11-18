@@ -41,12 +41,24 @@ export interface A2AConfig {
   readonly turnTimeoutMs?: number;
   /** Task registry file (default: profile dir + /a2a-tasks.json). */
   readonly statePath?: string;
+  /**
+   * Inbound authorisation for the conversation surface (the AgentCard stays public):
+   *   off      — no check; migration only, warns at boot
+   *   loopback — loopback callers allowed, everyone else needs a key
+   *   key      — `Authorization: Bearer <key>` required from every caller
+   * Default `off` so an existing deployment keeps working while the caller side is wired.
+   */
+  readonly inboundAuth?: 'off' | 'loopback' | 'key';
+  /** Environment variable holding the inbound bearer key (preferred over inline keys). */
+  readonly inboundApiKeyEnv?: string;
+  /** Inline inbound bearer keys; prefer `inboundApiKeyEnv` so the key is not in the config file. */
+  readonly inboundApiKeys?: readonly string[];
 }
 
 const absHttp = (u: string): boolean => { try { const x = new URL(u); return x.protocol === 'http:' || x.protocol === 'https:'; } catch { return false; } };
 const norm = (u: string): string => u.replace(/\/+$/, '');
 
-export class ConfigError extends Error { constructor(m: string) { super(`a2a-next: ${m}`); this.name = 'ConfigError'; } }
+export class ConfigError extends Error { constructor(m: string) { super(`astra-a2a: ${m}`); this.name = 'ConfigError'; } }
 
 /**
  * Validate config. Returns the normalized config or throws ConfigError.

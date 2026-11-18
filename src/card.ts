@@ -14,12 +14,32 @@ export interface CardInput {
   readonly advertiseUrl: string;   // base, e.g. http://host:9901
   readonly endpointPath: string;   // e.g. /a2a/rpc
   readonly skills?: readonly AgentSkillDef[];
+  /** This agent's own constellation record (role/owner/device), when the
+   * constellation service is present. Rides on the card as a formal A2A
+   * extension; peers that do not know the URI ignore it. */
+  readonly constellation?: {
+    readonly role?: string
+    readonly owner?: string
+    readonly host?: string
+  };
 }
+
+/** The constellation extension URI (see astra-harness
+ * docs/design/constellation-service.md). */
+export const CONSTELLATION_EXTENSION_URI = 'urn:astra:constellation:v1';
 
 /** Build the well-known AgentCard. Endpoint = advertiseUrl + endpointPath. */
 export function buildAgentCard(input: CardInput): AgentCard {
   const base = input.advertiseUrl.replace(/\/+$/, '');
   const endpoint = `${base}${input.endpointPath || DEFAULT_ENDPOINT_PATH}`;
+  const extensions: { uri: string; description?: string }[] = [];
+  if (input.constellation !== undefined) {
+    const c = input.constellation;
+    extensions.push({
+      uri: CONSTELLATION_EXTENSION_URI,
+      description: `Constellation team facts for this agent: role ${c.role ?? 'unspecified'}, owner ${c.owner ?? 'unspecified'}, device ${c.host ?? 'unspecified'}`,
+    });
+  }
   return {
     name: input.name,
     description: input.description,
@@ -30,7 +50,7 @@ export function buildAgentCard(input: CardInput): AgentCard {
       streaming: true,
       pushNotifications: true,        // webhook config persists with the task
       stateTransitionHistory: true,
-      extensions: [],
+      extensions,
     },
     skills: input.skills ?? [],
     defaultInputModes: ['text'],

@@ -1,13 +1,16 @@
 {
-  "name": "dsh-a2a-next",
-  "version": "0.1.2",
-  "description": "A2A v1.0 bidirectional plugin for DeepSeek Harness: spec-clean server (AgentCard + JSON-RPC + SSE), durable tasks with restart reconciliation, push notifications, outbound peer bridge, and a WebUI settings panel.",
+  "name": "astra-dsh-a2a",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Thin A2A v1.0 adapter for Astra Harness: spec-clean server, outbound bridge, durable task records and push webhooks over the Protocol Host.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
-    "./client": "./lib/client.js"
+    "./a2a-client": "./lib/client.js",
+    "./protocol": "./lib/protocol.js",
+    "./service": "./lib/service.js"
   },
   "files": [
     "lib",
@@ -16,9 +19,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck:test": "tsc -p tsconfig.test.json",
+    "test": "npm run build && node --experimental-strip-types --test \"test/*.test.ts\"",
     "build:client": "bash scripts/build-client.sh"
   },
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "engines": {
     "node": ">=20"
   },
@@ -33,9 +38,6 @@
       "platform": "web"
     }
   },
-  "peerDependencies": {
-    "@deepseek-ai/cordis": "*"
-  },
   "devDependencies": {
     "@types/node": "^20.14.0",
     "typescript": "^5.6.0"
@@ -44,5 +46,13 @@
     "@deepseek-ai/cordis": {
       "optional": true
     }
-  }
+  },
+  "keywords": [
+    "a2a",
+    "agent2agent",
+    "cordis",
+    "astra-harness",
+    "protocol-host",
+    "agent"
+  ]
 }
