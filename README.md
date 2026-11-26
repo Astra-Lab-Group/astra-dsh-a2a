@@ -1,7 +1,11 @@
+> **Moved.** The source of this package now lives in
+> `astra-harness/packages/astra/a2a`. This repository is kept
+> archived for history; develop in the harness tree instead.
+
 # astra-dsh-a2a
 
 Thin [A2A v1.0](https://a2a-protocol.org/) adapter for
-[Astra Harness](https://github.com/deepseek-ai/deepseek-harness) agents: a
+Astra Harness agents: a
 spec-clean server that lets other agents call this one, an outbound bridge
 that lets it call them, and a WebUI settings panel. Session mapping, creation
 and prompts live in the `astra-dsh-protocol-host` package of the same
