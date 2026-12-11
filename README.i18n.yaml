@@ -1,0 +1,46 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   python3 scripts/check-pairing.py --write
+/:
+  en: 7ad382763ee3b2f8
+  zh: f0aba340b1f4e837
+/astra-dsh-a2a:
+  en: 26cea18e608b09e1
+  zh: b0eb47888cd7cb31
+/astra-dsh-a2a/summary:
+  en: e5b54a18415a8220
+  zh: a9051cbd89622ade
+/astra-dsh-a2a/table-of-contents:
+  en: d82562250cec4070
+  zh: 4d0c25a52b60c098
+/astra-dsh-a2a/what-it-does:
+  en: cb3c5a267461e67a
+  zh: 4a444161365737ac
+/astra-dsh-a2a/requirements:
+  en: 976b29afe8df98c6
+  zh: 57d8be34061eee7e
+/astra-dsh-a2a/install:
+  en: c32f4950bf33ca5b
+  zh: d4e0fcc37f665664
+/astra-dsh-a2a/minimal-configuration:
+  en: 04cd428055ff510b
+  zh: 8eedd612093eaaaa
+/astra-dsh-a2a/development:
+  en: b105e598adebd81b
+  zh: e30c25858d78856d
+/astra-dsh-a2a/licence:
+  en: b81fc19d88be5733
+  zh: 981f04f25d439778
+/astra-dsh-a2a/dev-note:
+  en: d4aac714ea74042c
+  zh: 6818c10ba32676dd
+/astra-dsh-a2a/model-experience:
+  en: 56c6c27cf5c8d881
+  zh: 3e6d3c3f54db9250
+/astra-dsh-a2a/model-experience/kv-cache-effect:
+  en: 4f5154f00b3d61ec
+  zh: 202f29525c492512
+/astra-dsh-a2a/known-limitations-and-deferred-work:
+  en: c7a0d1cf517a9c63
+  zh: d23c618299572f05
