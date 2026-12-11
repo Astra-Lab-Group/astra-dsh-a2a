@@ -1,46 +1,54 @@
-# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
-# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
-# After editing either side, bring the other along and re-record with:
-#   python3 scripts/check-pairing.py --write
-/:
-  en: 7ad382763ee3b2f8
-  zh: f0aba340b1f4e837
-/astra-dsh-a2a:
-  en: 26cea18e608b09e1
-  zh: b0eb47888cd7cb31
-/astra-dsh-a2a/summary:
-  en: e5b54a18415a8220
-  zh: a9051cbd89622ade
-/astra-dsh-a2a/table-of-contents:
-  en: d82562250cec4070
-  zh: 4d0c25a52b60c098
-/astra-dsh-a2a/what-it-does:
-  en: cb3c5a267461e67a
-  zh: 4a444161365737ac
-/astra-dsh-a2a/requirements:
-  en: 976b29afe8df98c6
-  zh: 57d8be34061eee7e
-/astra-dsh-a2a/install:
-  en: c32f4950bf33ca5b
-  zh: d4e0fcc37f665664
-/astra-dsh-a2a/minimal-configuration:
-  en: 04cd428055ff510b
-  zh: 8eedd612093eaaaa
-/astra-dsh-a2a/development:
-  en: b105e598adebd81b
-  zh: e30c25858d78856d
-/astra-dsh-a2a/licence:
-  en: b81fc19d88be5733
-  zh: 981f04f25d439778
-/astra-dsh-a2a/dev-note:
-  en: d4aac714ea74042c
-  zh: 6818c10ba32676dd
-/astra-dsh-a2a/model-experience:
-  en: 56c6c27cf5c8d881
-  zh: 3e6d3c3f54db9250
-/astra-dsh-a2a/model-experience/kv-cache-effect:
-  en: 4f5154f00b3d61ec
-  zh: 202f29525c492512
-/astra-dsh-a2a/known-limitations-and-deferred-work:
-  en: c7a0d1cf517a9c63
-  zh: d23c618299572f05
+# README.i18n.yaml — section record for the README language pair.
+# Regenerate with: python3 scripts/check-pairing.py --write
+# A section's hash changes when its content changes; a heading that is
+# renamed changes the pairing below. Either way the check fails until
+# re-recorded.
+
+pairs:
+  - en: Summary
+    zh: 概述
+  - en: Table of Contents
+    zh: 目录
+  - en: What it does
+    zh: 它做什么
+  - en: Requirements
+    zh: 要求
+  - en: Install
+    zh: 安装
+  - en: Minimal configuration
+    zh: 最小配置
+  - en: Development
+    zh: 开发
+  - en: Licence
+    zh: 许可证
+  - en: Dev Note
+    zh: 开发备注
+  - en: Model Experience
+    zh: 模型体验
+  - en: Known Limitations and Deferred Work
+    zh: 已知限制与延后工作
+en:
+  Summary: 099083d16f8dd4ea
+  Table of Contents: b9ed22c1be54af8c
+  What it does: d2921abed6e3c865
+  Requirements: 6204bd2835ec1df7
+  Install: 108792aa0d1e6c59
+  Minimal configuration: 262f77f1895ca503
+  Development: 29e28f5dd4c3ec48
+  Licence: dc4ed0e83687f2f3
+  Dev Note: 63ed5a5896993941
+  Model Experience: a3eca7b931e8749f
+  Known Limitations and Deferred Work: 32c1bc64b07ef43b
+
+zh:
+  概述: bfb9b8e59f7bb439
+  目录: e2779b59890d0f8c
+  它做什么: d4c2ee1445e1783a
+  要求: c90ed26d6cea43f2
+  安装: 5f2af19125a2a958
+  最小配置: 837627bed3972b45
+  开发: d5dffe514f0c8f69
+  许可证: 28b339b30815c421
+  开发备注: da84b5153b4b37d9
+  模型体验: ce39611e46bf8345
+  已知限制与延后工作: b2aef82cd55b25fa
